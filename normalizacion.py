@@ -1,6 +1,5 @@
 """Normalización: convierte la respuesta de Open-Meteo al formato interno."""
 
-
 def _a_float(valor):
     """Convierte un valor a float.
 
