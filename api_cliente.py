@@ -37,23 +37,25 @@ def obtener_clima(latitud, longitud):
 
             time.sleep(2 ** intento)
 
-def normalizar_datos(datos, barrio):
+"""Normalización: convierte la respuesta de Open-Meteo al formato interno."""
 
-    actual = datos["current"]
 
-    return {
-        "fecha": actual["time"],
-        "pais": "España",
-        "ciudad": "Madrid",
-        "barrio": barrio,
-        "latitud": datos["latitude"],
-        "longitud": datos["longitude"],
-        "temperatura": actual["temperature_2m"],
-        "humedad": actual["relative_humidity_2m"],
-        "viento": actual["wind_speed_10m"],
-        "lluvia": actual["precipitation"],
-        "fuente": "Open-Meteo"
-    }
+def _a_float(valor):
+    """Convierte un valor a float.
+
+    Args:
+        valor: Dato recibido de la API (número, texto o None).
+
+    Returns:
+        float | None: El número, o None si falta o no es válido.
+    """
+    try:
+        return None if valor is None else float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+from normalizacion import normalizar_datos
 
 
 if __name__ == "__main__":
