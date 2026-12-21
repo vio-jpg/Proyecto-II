@@ -63,12 +63,38 @@ def guardar_datos(registro, ruta=RUTA):
     Escribe primero en un archivo temporal y luego lo reemplaza, para no
     dejar el histórico a medias si algo falla mientras se escribe.
 
-    Args:
-        registro (dict): Registro normalizado.
-        ruta (Path | str): Archivo JSON donde guardar.
+    #######################################################
+    
+import os
+from logger import logger
+path_file = "data/mock_real.json"
 
-    Returns:
-        bool: True si se guardó, False si ya existía.
+def download(path: str = path_file) -> list:
+    """Lee el archivo JSON y devuelve una lista de diccionarios."""
+    # 1. Si el archivo no existe, devolvemos una lista vacía para evitar errores
+    if not os.path.exists(path):
+        print(f"❌ No encuentro el archivo. Python busca en: {os.path.abspath(path)}")
+        return []
+    
+    try:
+        with open(path, "r", encoding="utf-8") as archivo:
+            data = json.load(archivo)
+            print(f"✅ Archivo {path} cargado correctamente.")
+            return data
+    except json.JSONDecodeError:
+        # Si el archivo está vacío o corrupto, devolvemos lista vacía
+        return []
+
+
+def save_data(datos: list, path: str) -> None:
+    """Guarda la lista actualizada en el JSON y registra errores si falla la escritura."""
+    try:
+        with open(path, "w", encoding="utf-8") as archivo:
+            json.dump(datos, archivo, indent=4, ensure_ascii=False)
+        logger.info(f"Datos persistidos correctamente en {path} (Total: {len(datos)} registros).")
+    except Exception as e:
+        logger.error(f"Error crítico al guardar datos en {path}: {e}", exc_info=True)
+        print("❌ Error técnico al guardar los datos. Revisa logs/clim_app.log.")
 
     Raises:
         ValueError: Si el JSON existente está corrupto (no se toca el archivo).
