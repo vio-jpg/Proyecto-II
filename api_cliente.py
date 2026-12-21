@@ -78,3 +78,9 @@ if __name__ == "__main__":
 
         finally:
             time.sleep(1)
+        except requests.exceptions.RequestException as error:
+            print(f"Error en {barrio}: {error}")
+
+        except ValueError as error:
+            print(f"❌ No se guarda nada: {error}")
+            break
