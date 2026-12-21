@@ -2,6 +2,11 @@ import requests
 import time
 from almacenamiento import guardar_datos
 from config import BARRIOS_MADRID
+from logger import logger
+
+import requests
+import time
+from logger import logger
 
 
 def obtener_clima(latitud, longitud):
@@ -11,10 +16,16 @@ def obtener_clima(latitud, longitud):
     parametros = {
         "latitude": latitud,
         "longitude": longitud,
-        "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation",
+        "current": (
+            "temperature_2m,"
+            "relative_humidity_2m,"
+            "wind_speed_10m,"
+            "precipitation"
+        ),
         "timezone": "Europe/Madrid"
     }
 
+    # Máximo de tres intentos
     for intento in range(3):
 
         try:
@@ -24,35 +35,77 @@ def obtener_clima(latitud, longitud):
                 timeout=10
             )
 
-            respuesta.raise_for_status()
+            codigo = respuesta.status_code
 
-            return respuesta.json()
+            # 200: petición correcta
+            if codigo == 200:
+                logger.info(
+                    f"Petición correcta a Open-Meteo. HTTP {codigo}"
+                )
+                return respuesta.json()
+
+            # 401: no autorizado
+            elif codigo == 401:
+                logger.error("HTTP 401: petición no autorizada.")
+                return None
+
+            # 403: acceso prohibido
+            elif codigo == 403:
+                logger.error("HTTP 403: acceso prohibido.")
+                return None
+
+            # 404: recurso no encontrado
+            elif codigo == 404:
+                logger.error("HTTP 404: recurso no encontrado.")
+                return None
+
+            # 429: demasiadas peticiones
+            elif codigo == 429:
+                logger.warning(
+                    "HTTP 429: límite de peticiones alcanzado."
+                )
+
+            # 503: servicio no disponible
+            elif codigo == 503:
+                logger.warning(
+                    "HTTP 503: servicio temporalmente no disponible."
+                )
+
+            # Otros códigos HTTP
+            else:
+                logger.error(
+                    f"Error HTTP inesperado: {codigo}"
+                )
+                return None
+
+            # Reintentos para 429 y 503
+            if intento < 2:
+                espera = 2 ** intento
+                logger.info(
+                    f"Nuevo intento en {espera} segundos."
+                )
+                time.sleep(espera)
+
+        except requests.exceptions.Timeout:
+            logger.error("Tiempo de espera agotado al conectar con Open-Meteo.")
+
+        except requests.exceptions.ConnectionError:
+            logger.error("No se pudo establecer conexión con Open-Meteo.")
 
         except requests.exceptions.RequestException as error:
+            logger.error(f"Error de petición: {error}")
+            return None
 
-            print(f"Intento {intento + 1}/3 fallido: {error}")
+        # Reintentos para errores de red y timeout
+        if intento < 2:
+            espera = 2 ** intento
+            time.sleep(espera)
 
-            if intento == 2:
-                raise
+    logger.error(
+        "Se agotaron los tres intentos de conexión con Open-Meteo."
+    )
+    return None
 
-            time.sleep(2 ** intento)
-
-"""Normalización: convierte la respuesta de Open-Meteo al formato interno."""
-
-
-def _a_float(valor):
-    """Convierte un valor a float.
-
-    Args:
-        valor: Dato recibido de la API (número, texto o None).
-
-    Returns:
-        float | None: El número, o None si falta o no es válido.
-    """
-    try:
-        return None if valor is None else float(valor)
-    except (TypeError, ValueError):
-        return None
 
 
 from normalizacion import normalizar_datos

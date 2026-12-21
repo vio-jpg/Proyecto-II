@@ -48,8 +48,7 @@ def guardar_datos(registro):
     print("Registro guardado correctamente.")
 
     #######################################################
-
-    import json
+    
 import os
 from logger import logger
 path_file = "data/mock_real.json"
