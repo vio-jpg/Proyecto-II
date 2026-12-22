@@ -1,10 +1,9 @@
 import requests
-import time
+import time 
 
-from almacenamiento import guardar_datos, obtener_ultimo_registro
-from config import BARRIOS_MADRID
 from logger import logger
-from normalizacion import normalizar_datos
+
+
 
 
 def obtener_clima(latitud, longitud):
@@ -94,7 +93,7 @@ def obtener_clima(latitud, longitud):
             logger.error(f"Error de petición: {error}")
             return None
 
-        # Reintentos para errores de red y timeout
+        # Reonrintentos para errores de red y timeout
         if intento < 2:
             espera = 2 ** intento
             time.sleep(espera)
@@ -103,62 +102,6 @@ def obtener_clima(latitud, longitud):
         "Se agotaron los tres intentos de conexión con Open-Meteo."
     )
     return None
-
-
-
-
-if __name__ == "__main__":
-
-    for barrio, coordenadas in BARRIOS_MADRID.items():
-
-        latitud, longitud = coordenadas
-
-        try:
-            datos = obtener_clima(latitud, longitud)
-
-            # Si falla la conexión, utilizamos la caché
-            if datos is None:
-
-                logger.warning(
-                    f"Sin conexión con Open-Meteo para {barrio}. "
-                    "Consultando caché local."
-                )
-
-                registro = obtener_ultimo_registro(barrio)
-
-                if registro is None:
-                    print(
-                        f"❌ {barrio}: sin conexión y sin datos guardados."
-                    )
-                    continue
-
-                print(
-                    f"⚠️ {barrio}: usando datos guardados "
-                    f"(caché): {registro['temperatura']} °C"
-                )
-
-                continue
-
-            # Si la conexión funciona, normalizamos y guardamos
-            registro = normalizar_datos(datos, barrio)
-
-            guardado = guardar_datos(registro)
-            if guardado:
-                 print(
-                      f"✅ {barrio}: {registro['temperatura']} °C "
-                      "(registro guardado)"
-                      )
-            else:
-                print(
-                    f"ℹ️ {barrio}: el registro ya existía en el histórico."
-                    )
-        except requests.exceptions.RequestException as error:
-            logger.error(f"Error de red en {barrio}: {error}")
-            print(f"❌ Error de conexión en {barrio}.")
-
-        except (ValueError, KeyError, TypeError) as error:
-            logger.error(f"Error procesando datos de {barrio}: {error}")
-            print(f"❌ No se pudieron procesar los datos de {barrio}.")
-
-        finally:
-            time.sleep(1)
+             
+       
+       
