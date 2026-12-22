@@ -58,36 +58,40 @@ def es_duplicado(datos, registro):
 
 
 def guardar_datos(registro, ruta=RUTA):
-    """Añade un registro al JSON, salvo que ya exista.
+    """Añade un registro al JSON, salvo que ya exista."""
 
-    Escribe primero en un archivo temporal y luego lo reemplaza, para no
-    dejar el histórico a medias si algo falla mientras se escribe.
-
-    Args:
-        registro (dict): Registro normalizado.
-        ruta (Path | str): Archivo JSON donde guardar.
-
-    Returns:
-        bool: True si se guardó, False si ya existía.
-
-    Raises:
-        ValueError: Si el JSON existente está corrupto (no se toca el archivo).
-    """
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
 
     datos = cargar_datos(ruta)
 
+    # Evitamos registros duplicados
     if es_duplicado(datos, registro):
         print("El registro ya existe.")
         return False
 
+    # Añadimos el registro
     datos.append(registro)
 
+    # Guardamos mediante un archivo temporal
     temporal = ruta.with_name(ruta.name + ".tmp")
+
     with open(temporal, "w", encoding="utf-8") as archivo:
         json.dump(datos, archivo, indent=4, ensure_ascii=False)
+
     os.replace(temporal, ruta)
 
     print("Registro guardado correctamente.")
     return True
+
+
+def obtener_ultimo_registro(barrio):
+    """Recupera el último registro guardado de un barrio."""
+
+    datos = cargar_datos()
+
+    for registro in reversed(datos):
+        if registro.get("barrio") == barrio:
+            return registro
+
+    return None
