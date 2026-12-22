@@ -23,3 +23,40 @@ if not logger.handlers:
     # Conectamos el formato al archivo y el archivo al logger
     file_handler.setFormatter(formatter)
     logger.addHandler(file_handler)
+
+
+def registrar_peticion(barrio, intento, codigo, latencia, exito,
+                       detalle="", reintentable=False):
+    """Escribe en el log una línea estructurada por cada petición a la API.
+
+    Formato (campos clave=valor, fáciles de buscar con grep):
+        PETICION barrio="Sol" intento=1 codigo=200 latencia_ms=312 resultado=OK
+
+    Args:
+        barrio (str): Barrio consultado.
+        intento (int): Número de intento (1, 2 o 3).
+        codigo (int | None): Código HTTP, o None si no hubo respuesta.
+        latencia (float): Segundos que tardó la petición.
+        exito (bool): True si la petición funcionó.
+        detalle (str): Explicación del fallo (opcional).
+        reintentable (bool): True si el fallo es temporal y se va a reintentar.
+
+    Nivel: INFO si funciona, WARNING si falla pero se reintentará y
+    ERROR si falla sin remedio.
+    """
+    mensaje = (
+        f'PETICION barrio="{barrio}" intento={intento} '
+        f"codigo={codigo if codigo is not None else '-'} "
+        f"latencia_ms={latencia * 1000:.0f} "
+        f"resultado={'OK' if exito else 'FALLO'}"
+    )
+
+    if detalle:
+        mensaje += f' detalle="{detalle}"'
+
+    if exito:
+        logger.info(mensaje)
+    elif reintentable:
+        logger.warning(mensaje)
+    else:
+        logger.error(mensaje)
