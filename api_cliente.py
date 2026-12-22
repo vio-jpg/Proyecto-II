@@ -1,13 +1,23 @@
+import time
+
 import requests
-import time 
 
-from logger import logger
-
+from logger import logger, registrar_peticion
 
 
+def obtener_clima(latitud, longitud, barrio="desconocido"):
+    """Pide el clima actual a Open-Meteo y deja una línea de log por petición.
 
-def obtener_clima(latitud, longitud):
+    Reintenta hasta 3 veces ante timeout, fallo de red, 429 o 503.
 
+    Args:
+        latitud (float): Latitud del barrio.
+        longitud (float): Longitud del barrio.
+        barrio (str): Nombre del barrio, solo para el log.
+
+    Returns:
+        dict | None: JSON de la API, o None si no se pudo obtener.
+    """
     url = "https://api.open-meteo.com/v1/forecast"
 
     parametros = {
@@ -25,6 +35,9 @@ def obtener_clima(latitud, longitud):
     # Máximo de tres intentos
     for intento in range(3):
 
+        numero = intento + 1                  # 1, 2, 3 para mostrarlo en el log
+        inicio = time.perf_counter()          # empieza a contar la latencia
+
         try:
             respuesta = requests.get(
                 url,
@@ -32,76 +45,72 @@ def obtener_clima(latitud, longitud):
                 timeout=10
             )
 
+            latencia = time.perf_counter() - inicio
             codigo = respuesta.status_code
 
             # 200: petición correcta
             if codigo == 200:
-                logger.info(
-                    f"Petición correcta a Open-Meteo. HTTP {codigo}"
-                )
+                registrar_peticion(barrio, numero, codigo, latencia, exito=True)
                 return respuesta.json()
 
             # 401: no autorizado
             elif codigo == 401:
-                logger.error("HTTP 401: petición no autorizada.")
+                registrar_peticion(barrio, numero, codigo, latencia,
+                                   exito=False, detalle="no autorizado")
                 return None
 
             # 403: acceso prohibido
             elif codigo == 403:
-                logger.error("HTTP 403: acceso prohibido.")
+                registrar_peticion(barrio, numero, codigo, latencia,
+                                   exito=False, detalle="acceso prohibido")
                 return None
 
             # 404: recurso no encontrado
             elif codigo == 404:
-                logger.error("HTTP 404: recurso no encontrado.")
+                registrar_peticion(barrio, numero, codigo, latencia,
+                                   exito=False, detalle="recurso no encontrado")
                 return None
 
-            # 429: demasiadas peticiones
+            # 429: demasiadas peticiones (se reintenta)
             elif codigo == 429:
-                logger.warning(
-                    "HTTP 429: límite de peticiones alcanzado."
-                )
+                registrar_peticion(barrio, numero, codigo, latencia,
+                                   exito=False, reintentable=True,
+                                   detalle="límite de peticiones alcanzado")
 
-            # 503: servicio no disponible
+            # 503: servicio no disponible (se reintenta)
             elif codigo == 503:
-                logger.warning(
-                    "HTTP 503: servicio temporalmente no disponible."
-                )
+                registrar_peticion(barrio, numero, codigo, latencia,
+                                   exito=False, reintentable=True,
+                                   detalle="servicio no disponible")
 
             # Otros códigos HTTP
             else:
-                logger.error(
-                    f"Error HTTP inesperado: {codigo}"
-                )
+                registrar_peticion(barrio, numero, codigo, latencia,
+                                   exito=False, detalle="error HTTP inesperado")
                 return None
 
-            # Reintentos para 429 y 503
-            if intento < 2:
-                espera = 2 ** intento
-                logger.info(
-                    f"Nuevo intento en {espera} segundos."
-                )
-                time.sleep(espera)
-
         except requests.exceptions.Timeout:
-            logger.error("Tiempo de espera agotado al conectar con Open-Meteo.")
+            registrar_peticion(barrio, numero, None, time.perf_counter() - inicio,
+                               exito=False, reintentable=True,
+                               detalle="tiempo de espera agotado")
 
         except requests.exceptions.ConnectionError:
-            logger.error("No se pudo establecer conexión con Open-Meteo.")
+            registrar_peticion(barrio, numero, None, time.perf_counter() - inicio,
+                               exito=False, reintentable=True,
+                               detalle="sin conexión")
 
         except requests.exceptions.RequestException as error:
-            logger.error(f"Error de petición: {error}")
+            registrar_peticion(barrio, numero, None, time.perf_counter() - inicio,
+                               exito=False, detalle=f"error de petición: {error}")
             return None
 
-        # Reonrintentos para errores de red y timeout
+        # Espera antes del siguiente intento (1 s, 2 s)
         if intento < 2:
             espera = 2 ** intento
+            logger.info(f'Nuevo intento de "{barrio}" en {espera} segundos.')
             time.sleep(espera)
 
     logger.error(
-        "Se agotaron los tres intentos de conexión con Open-Meteo."
+        f'Se agotaron los tres intentos de conexión con Open-Meteo para "{barrio}".'
     )
     return None
-             
-       
-       
