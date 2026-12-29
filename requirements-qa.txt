@@ -1,0 +1,4 @@
+# Dependencias mínimas para ejecutar las pruebas y medir la cobertura.
+requests>=2.31,<3
+pytest>=8,<10
+pytest-cov>=5,<8
